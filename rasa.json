@@ -1,0 +1,113 @@
+{
+  "$schema": "https://rasa-os.github.io/schema/rasa.schema.v1.json",
+  "contract_version": "1.3.0",
+  "name": "rasa.module.sightlines",
+  "version": "0.1.0",
+  "kind": "module",
+  "aliases": [
+    "module-sightlines"
+  ],
+  "description": "Portable archaeoastronomy / sightline engine + catalog, mountable into any domain or orchestrator. A deterministic standard-library astronomy engine answers four capabilities: (1) where we are in Earth's ~25,772-year axial-precession cycle (the 'Great Year' / zodiac ages) — the current north pole star and the equinox's sign, conventions named; (2) a star's position at any epoch (proper motion then IAU-2006/P03 precession); (3) WHEN a built axis matched a sky target (root-find the epoch where the modeled geometry equals the surveyed built angle — e.g. the Great Pyramid's King's-Chamber south shaft matching Alnitak's meridian culmination at ~2491 BCE); (4) HOW LONG that match holds (an epoch-LOCAL derivative window, never a global-average rate). It owns the aln-NNNNNN alignment RECORD — one file per sightline carrying the surveyor's CANONICAL axis (azimuth/altitude), the observer point (an atlas site-NNNNNN reference with an inline observer fallback), the sky target, the sourced build epoch, and a re-runnable computation stamp; the astronomical interpretation (target/epoch/window) is DERIVED by the engine and never stored as source-of-truth. A ~30-star built-in reference table (J2000 position + proper motion) is astronomical MACHINERY, not subject content. v0.1 uses P03 precession, validated arcminute-accurate over the full range of human structures; the Vondrák-2011 long-term model for deep epochs (beyond ±90 centuries) is deferred to v0.2 with an honest reliability flag rather than shipping confidently-wrong deep-time positions. requires.elements[] empty; sibling coupling (atlas sites, theory evidence, research topics) soft. Ships zero subject content.",
+  "source": {
+    "repo": "https://github.com/RasaOS/module-sightlines",
+    "branch": "main"
+  },
+  "tier": "Pro",
+  "capabilities": [
+    "sightlines.precession-cycle",
+    "sightlines.star-at-epoch",
+    "sightlines.alignment-solve",
+    "sightlines.alignment-window",
+    "sightlines.alignment-record"
+  ],
+  "permissions": [
+    "fs:read",
+    "fs:write",
+    "shell:exec"
+  ],
+  "requires": {
+    "parent_kind": [
+      "domain",
+      "tenant"
+    ]
+  },
+  "rasa": {
+    "role": "L1-mountable-capability",
+    "shape_pattern": "toolkit",
+    "note": "Greenfield module, author-requested (2026-07-19); the compute outlier of the proverbs research program (the only module that computes rather than catalogs). Design decisions locked (four-design/two-judge review): (1) MODEL A — the module OWNS the aln-NNNNNN alignment record AND the astronomy compute; a record's core fields (target, fit-epoch, residual, window) are engine outputs, version-stamped and reproducible only alongside the code, so record and compute cannot straddle an ownership boundary. This DISCHARGES the aln-NNNN registry the atlas design (decision 8) reserved on the DOMAIN side: rasa.domain.proverbs WILL require this module (a pending, separate additive bump to proverbs' requires.elements[] — not yet wired) and overlays only [D] longitudinal discipline; atlas-rules.md + atlas BUILD_PLAN are repointed. (2) STDLIB math only on the critical path — the dominant error is proper motion (a trivial linear term); nutation+aberration (~0.3') sit below the ~1-3' atmospheric-refraction floor, so a real ephemeris library buys nothing; accuracy budget <= ~3 arcmin of azimuth over ±3000 yr. An optional provider.py accelerator (function-local try/except ImportError) exists for dev-time cross-validation only, never on the release path; no network:fetch. (3) The engine (epoch/obliquity/precession/propermotion/frames/refraction/stars/engine) is validated against KNOWN EPOCHS by test/ephemeris_test.py — the correctness analogue of atlas's round-trip fixture (atlas proves a fixed point, which would round-trip a WRONG declination forever): obliquity 23.4393° @J2000; Thuban 0.106° from the pole @-2790; Alnitak culminating 44.96° over Giza @-2500 vs the 45° shaft (GOLDEN); Stonehenge solstice sunrise 49.6°; the Giza fit -2491 with a 205-yr window (the design caught its own ~2x window error here — a global-average vs epoch-local-derivative bug — which is why the window is a DERIVED, engine-computed field, never a stored number). (4) aln-NNNNNN, fixed 6 digits, chassis-conformant (honors atlas's reserved prefix, matches site-/lib- width), sharded, never recycled; the AXIS/azimuth lives on the RECORD (a sightline property), never on the atlas site (which stays a point). epoch_built (sourced prior) vs epoch_fit (derived) is a correctness split — their agreement is what makes a match evidence. (5) the built-in ~30-star table (stars.py) is astronomical CONSTANTS (J2000 + proper motion), the same category as pi or a leap-second table — 'ships zero subject content' governs the user's corpus (the monuments, the records, any interpretive claim), not the compute's fixed inputs; three-tier star resolution inline->seam->built-in->error, never invent a star. (6) v0.1 scope: P03 + the four capabilities; Vondrak-2011 deep-time (>±90 cy) and lunar-standstill azimuths deferred to v0.2 — star_at_epoch flags out-of-range epochs reliable:false rather than returning garbage. (7) The domain (proverbs) adds [D] discipline: a RE-COMPUTATION cadence (an alignment's computed bearing is a claim whose inputs move — dating revisions, engine bumps — so unlike a stone circle it IS swept, and a no-change recompute still advances last_computed), the dated survey axis (a 1965 survey is a closed timeline fact; the alignment is a re-computable node), contested/held-open (the module computes a bearing, never adjudicates intentionality), and precision != intentional-confidence. contract_version stays 1.3.0 (authored to canon v1.4.0 rules, declaring the last LOCKED contract; migration is a coordinated bin/lock-sequence).",
+    "identity": {
+      "one_liner": "the RasaOS module for archaeoastronomy — precession, star positions at any epoch, and when a built structure aligned to the sky (and for how long)",
+      "role": "module",
+      "subject": "archaeoastronomy (precession + structure-to-sky alignment)",
+      "goal": "bring the sky's deep-time geometry into a project as an installable RasaOS module — where we are in the 25,772-year precession cycle, a star's position at any epoch, and the reproducibly-computed epoch (and window) at which a surveyed structure aligned to a sky target"
+    }
+  },
+  "element": {
+    "description": "Element-owned sightline files mirrored into the install target's .claude/ per canon ELEMENT_CONTRACT.md §7. Refreshed on Element upgrade. The target seam and the live alignment corpus are NOT here — they are project-owned (see seed.files).",
+    "files": [
+      {
+        "from": "content/sightlines-rules.md",
+        "to": ".claude/sightlines-rules.md",
+        "policy": "file-replace",
+        "note": "The portable spine: the four capabilities, the aln-NNNNNN record node (canonical axis + observer + target + epoch_built; the DERIVED interpretation, never source-of-truth), the id scheme, the P03 engine + the reliability guard (deep-time = Vondrák v0.2), the star-resolution order, the atlas/theory/research seams, and the one target hard-stop. Element-owned; refreshed on upgrade. Distinct filename (sightlines-rules.md) so it never collides with research/theory/atlas/proverbs rules on co-mount."
+      },
+      {
+        "from": "content/sightlines-template/",
+        "to": ".claude/sightlines-template/",
+        "policy": "directory-mirror",
+        "note": "The single-file per-alignment skeleton (aln.md) that /sightlines new instantiates into sightlines/records/<id-block>/aln-NNNNNN.md, with {{ALN_ID}}/{{NAME}}/{{TARGET}}/{{TODAY}} placeholders. Element-owned; refreshed on upgrade."
+      },
+      {
+        "from": "content/skills/",
+        "to": ".claude/skills/",
+        "policy": "directory-mirror",
+        "note": "The /sightlines driver + the deterministic stdlib astronomy engine (skills/sightlines/{epoch,obliquity,precession,propermotion,frames,refraction,stars,engine,provider,lib,compute}.py — covered by this ancestor match) + the inherited house skills /sync, /promote, /whoami. Element-owned; refreshed on upgrade."
+      },
+      {
+        "from": "content/README.md",
+        "to": "content/README.md",
+        "policy": "opt-in",
+        "note": "Describes what this module ships and how it installs. Author-time doc; not installed into consumer projects."
+      },
+      {
+        "from": "content/BUILD_PLAN.md",
+        "to": "content/BUILD_PLAN.md",
+        "policy": "opt-in",
+        "note": "The v0.1.0 specification + design record (Model A aln ownership, the stdlib astronomy + accuracy budget, the validated engine, the record model, the P03/Vondrák scope, the atlas repoint). Author-time doc; not installed into consumer projects."
+      }
+    ]
+  },
+  "seed": {
+    "description": "One-time, project-owned files copied at install only (skip-if-exists), per canon ELEMENT_CONTRACT.md §7. These belong to the consuming project after install and are never overwritten on Element upgrade — the target seam and the live index.",
+    "files": [
+      {
+        "from": "seed/sightlines-canon.md.template",
+        "to": ".claude/sightlines-canon.md",
+        "policy": "skip-if-exists",
+        "note": "The per-project adapter seam — the sanctioned `target:` list (culmination-/rise-/set-<star>), any deployment star overrides/additions, the alignment root, and the default tolerance. Project-owned; /sightlines solve refuses a record whose target is not declared here (when the list is non-empty). Ships placeholder-free with commented examples."
+      },
+      {
+        "from": "seed/sightlines/INDEX.md.template",
+        "to": "sightlines/INDEX.md",
+        "policy": "skip-if-exists",
+        "note": "The dashboard — record counts, targets in use, and a health block (uncomputed records, non-hits, deep-time/unreliable epochs). NOT a per-record table. Project-owned; seeding this file also creates the sightlines/ corpus root."
+      },
+      {
+        "from": "seed/rasa.lock.json.template",
+        "to": ".claude/rasa.lock.json",
+        "policy": "init-only-with-sha",
+        "note": "Stamped with the Element HEAD commit SHA at init time. Lockfile shape per canon Spec §6 (Connection Contract). When co-installed under a parent that also stamps a lockfile, the parent's is authoritative (single-writer-per-path, Lock L-004). Substitutes {{ELEMENT_NAME}}, {{ELEMENT_KIND}}, {{ELEMENT_VERSION}}, {{ELEMENT_REPO}}, {{ELEMENT_BRANCH}}, {{ELEMENT_SHA}}, {{TODAY}} via bin/init."
+      },
+      {
+        "from": "seed/rasa-deployment.md.template",
+        "to": ".claude/rasa-deployment.md",
+        "policy": "skip-if-exists",
+        "note": "The DEPLOYMENT identity layer (SA-025) — project-owned; what this project is, for whom, on what platform. bin/init generates the element layer (.claude/rasa-identity.md) from rasa.identity every install."
+      }
+    ]
+  },
+  "scaffold": {
+    "description": "Empty directories created at init by the declarative installer. The sightlines/ root ships via the seeded INDEX.md; per-alignment files are created on demand by /sightlines new. So this stays empty (bin/init does not implement scaffold.directories).",
+    "directories": []
+  }
+}

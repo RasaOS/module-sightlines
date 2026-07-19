@@ -1,0 +1,58 @@
+# Sightlines Canon — project adapter seam
+
+The one file `rasa.module.sightlines` does not decide for you: which sky targets are
+in scope, any deployment-specific star data, and the alignment root. **Project-owned**:
+seeded once at install, never overwritten on Element upgrade. Fill it in.
+
+The portable discipline (the record node, the astronomy engine, the id scheme, the
+reliability guard) lives in `.claude/sightlines-rules.md` and refreshes on upgrade.
+`/sightlines solve` **refuses** a record whose `target:` is not declared below (when
+the `targets:` list is non-empty) — that is the module's one hard-stop.
+
+---
+
+## 1. `sightlines_root`
+
+Where the alignment records + `INDEX.md` live, relative to the project root.
+
+    sightlines_root: sightlines/
+
+---
+
+## 2. `targets` — sanctioned sky targets
+
+The alignments this project computes. Each is `<culmination|rise|set>-<star>`, where
+`<star>` resolves against the built-in table (Thuban, Polaris, Sirius, Alnitak,
+Alnilam, Mintaka, Vega, Aldebaran, …), the `stars:` overrides below, or a record's
+inline star. Leave the list empty to allow any target.
+
+    targets:
+      # - culmination-alnitak      # a star crossing the meridian at a built altitude
+      # - rise-sirius              # a star's rising azimuth (heliacal / horizon sightline)
+      # - set-vega
+
+<!-- Add a target here BEFORE a record uses it. The engine never invents a star:
+     an unresolved star is an error, not a guess. -->
+
+---
+
+## 3. `stars` — deployment star overrides / additions (optional)
+
+Override or add a star's J2000 reference data. Each line:
+`<key>: { ra: <deg>, dec: <deg>, pmra: <mas/yr, μα*>, pmdec: <mas/yr>, label: "<name>" }`
+
+    stars:
+      # - my-star: { ra: 101.287, dec: -16.716, pmra: -546.01, pmdec: -1223.07, label: "Sirius (override)" }
+
+<!-- Resolution order: a record's inline star → these overrides → the built-in
+     table → error. The built-in table is astronomical machinery; override only to
+     correct or extend it. -->
+
+---
+
+## 4. `tolerance_deg` — the alignment doorway (optional)
+
+Half-width of the "still aligned" doorway used to compute the window (default 0.5°,
+about one solar/lunar diameter).
+
+    tolerance_deg: 0.5
